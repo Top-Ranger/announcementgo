@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2020 Marcus Soll
+// Copyright 2020,2026 Marcus Soll
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -286,7 +286,7 @@ func (s *simpleSendMail) NewAnnouncement(a registry.Announcement, id string) {
 
 	mail, err := mailyak.NewWithTLS(fmt.Sprint(s.SMTPServer, ":", strconv.Itoa(s.SMTPServerPort)), smtp.PlainAuth("", s.SMTPUser, s.SMTPPassword, s.SMTPServer), &tls.Config{ServerName: s.SMTPServer, MinVersion: tls.VersionTLS12})
 	if err != nil {
-		em := fmt.Sprintf("RegisterMail (%s): error while connecting to server: %s", s.key, err.Error())
+		em := fmt.Sprintf("SimpleSendMail (%s): error while connecting to server: %s", s.key, err.Error())
 		log.Println(em)
 		s.e <- em
 		return
@@ -311,6 +311,14 @@ func (s *simpleSendMail) NewAnnouncement(a registry.Announcement, id string) {
 
 	mail.Plain().Set(a.Message)
 	mail.HTML().Set(string(helper.Format([]byte(a.Message))))
+	mid, err := helper.GetMailMessageID()
+	if err != nil {
+		em := fmt.Sprintf("SimpleSendMail (%s): can not get Message-ID, trying to send without: %s", s.key, err.Error())
+		log.Println(em)
+		s.e <- em
+	} else {
+		mail.SetHeader("Message-ID", mid)
+	}
 	err = mail.Send()
 	if err != nil {
 		em := fmt.Sprintf("SimpleSendMail (%s): error while sending announcement (%s): %s", s.key, a.Header, err.Error())

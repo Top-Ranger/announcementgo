@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2020,2021,2022 Marcus Soll
+// Copyright 2020,2021,2022,2026 Marcus Soll
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -1033,6 +1033,15 @@ func (r *registerMail) sendWorker() {
 				mail.AddHeader("List-Unsubscribe-Post", "List-Unsubscribe=One-Click")
 			}
 			mail.AddHeader("List-Id", fmt.Sprintf("\"%s (AnnouncementGo! RegisterMail)\" <%s>", strings.ReplaceAll(r.description, "\"", ""), r.calculateListIdHost(r.ServerName)))
+
+			mid, err := helper.GetMailMessageID()
+			if err != nil {
+				em := fmt.Sprintf("RegisterMail (%s): can not get Message-ID, trying to send without (%s, try: %d): %s", r.key, process[i].Announcement.Header, process[i].NumberErrors, err.Error())
+				log.Println(em)
+				r.e <- em
+			} else {
+				mail.SetHeader("Message-ID", mid)
+			}
 
 			mail.To(process[i].To.Data)
 			err = mail.Send()
