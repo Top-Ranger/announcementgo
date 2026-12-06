@@ -61,3 +61,39 @@ func TestSessionAndCaptcha(t *testing.T) {
 		t.Fatal("wrong captcha must not verify")
 	}
 }
+
+func TestCleanupExpired(t *testing.T) {
+	setup(t)
+
+	tok, err := CreateSession("k", false, -time.Hour) // already expired
+	if err != nil {
+		t.Fatal(err)
+	}
+	cid, cc, err := CreateCaptcha(-time.Hour) // already expired
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := CleanupExpired(time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := VerifySession(tok, "k", time.Now()); ok {
+		t.Fatal("expired session should be cleaned")
+	}
+	if VerifyCaptcha(cid, cc, time.Now()) {
+		t.Fatal("expired captcha should be cleaned")
+	}
+
+	// The pruned state must also be persisted: reload from the DataSafe and check again.
+	mutex.Lock()
+	loaded = false
+	sessions = make(map[string]session)
+	captchas = make(map[string]captchaEntry)
+	mutex.Unlock()
+	if err := Initialise(); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := VerifySession(tok, "k", time.Now()); ok {
+		t.Fatal("expired session should be gone from the persisted store")
+	}
+}

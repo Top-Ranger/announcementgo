@@ -24,6 +24,7 @@ import (
 	"crypto/subtle"
 	"encoding/base64"
 	"encoding/gob"
+	"log"
 	"sync"
 	"time"
 
@@ -48,14 +49,54 @@ var (
 	loaded   bool
 	sessions = make(map[string]session)
 	captchas = make(map[string]captchaEntry)
+
+	cleanupStarted bool
 )
 
-// Initialise loads sessions and captchas from the DataSafe.
+// cleanupInterval is how often expired sessions and captchas are removed.
+const cleanupInterval = 15 * time.Minute
+
+// Initialise loads sessions and captchas from the DataSafe and starts the periodic cleanup of expired entries.
 // It must be called after registry.CurrentDataSafe is set and before any other function of this package.
 func Initialise() error {
 	mutex.Lock()
 	defer mutex.Unlock()
-	return initialiseLocked()
+	if err := initialiseLocked(); err != nil {
+		return err
+	}
+	if !cleanupStarted {
+		cleanupStarted = true
+		go cleanupWorker()
+	}
+	return nil
+}
+
+func cleanupWorker() {
+	ticker := time.NewTicker(cleanupInterval)
+	defer ticker.Stop()
+	for now := range ticker.C {
+		if err := CleanupExpired(now); err != nil {
+			log.Printf("auth: cleanup of expired sessions/captchas failed: %s", err.Error())
+		}
+	}
+}
+
+// CleanupExpired removes all expired sessions and captchas and persists the stores if anything was removed.
+func CleanupExpired(now time.Time) error {
+	mutex.Lock()
+	defer mutex.Unlock()
+	if !loaded {
+		if err := initialiseLocked(); err != nil {
+			return err
+		}
+	}
+	if !pruneLocked(now) {
+		return nil
+	}
+	if err := saveSessionsLocked(); err != nil {
+		return err
+	}
+	return saveCaptchasLocked()
 }
 
 // initialiseLocked loads sessions and captchas. Caller must hold mutex.
@@ -87,21 +128,33 @@ func initialiseLocked() error {
 	}
 
 	loaded = true
-	pruneLocked(time.Now())
+	if pruneLocked(time.Now()) {
+		if err := saveSessionsLocked(); err != nil {
+			return err
+		}
+		if err := saveCaptchasLocked(); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 
-func pruneLocked(now time.Time) {
+// pruneLocked removes expired entries and returns whether anything was removed. Caller must hold mutex.
+func pruneLocked(now time.Time) bool {
+	removed := false
 	for id, s := range sessions {
 		if now.After(s.Expires) {
 			delete(sessions, id)
+			removed = true
 		}
 	}
 	for id, c := range captchas {
 		if now.After(c.Expires) {
 			delete(captchas, id)
+			removed = true
 		}
 	}
+	return removed
 }
 
 func saveSessionsLocked() error {
