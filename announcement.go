@@ -206,6 +206,7 @@ func (a *announcement) Initialise() error {
 				rw.WriteHeader(http.StatusInternalServerError)
 				t := templates.TextTemplateStruct{Text: "500 Internal Server Error", Translation: translation.GetDefaultTranslation()}
 				templates.TextTemplate.Execute(rw, t)
+				return
 			}
 
 			err = templates.AnnouncementTemplate.Execute(rw, td)
