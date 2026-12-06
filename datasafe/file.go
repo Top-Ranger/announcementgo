@@ -16,6 +16,7 @@
 package datasafe
 
 import (
+	"bytes"
 	"encoding/gob"
 	"errors"
 	"fmt"
@@ -100,7 +101,46 @@ func (f *file) SetConfig(key, plugin string, config []byte) error {
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(filepath.Join(f.path, "config", key, plugin), config, os.ModePerm)
+	return writeFileAtomic(filepath.Join(f.path, "config", key, plugin), config)
+}
+
+// writeFileAtomic writes data to path in a crash-safe way.
+// The data is first written to a temporary file in the same directory,
+// flushed to stable storage and then atomically renamed over path,
+// so a crash can never leave a truncated file at path.
+func writeFileAtomic(path string, data []byte) error {
+	dir := filepath.Dir(path)
+	tmp, err := os.CreateTemp(dir, ".tmp-*")
+	if err != nil {
+		return err
+	}
+	tmpName := tmp.Name()
+	defer os.Remove(tmpName)
+
+	_, err = tmp.Write(data)
+	if err != nil {
+		tmp.Close()
+		return err
+	}
+	err = tmp.Sync()
+	if err != nil {
+		tmp.Close()
+		return err
+	}
+	err = tmp.Close()
+	if err != nil {
+		return err
+	}
+	err = os.Rename(tmpName, path)
+	if err != nil {
+		return err
+	}
+	d, err := os.Open(dir)
+	if err != nil {
+		return err
+	}
+	defer d.Close()
+	return d.Sync()
 }
 
 func (f *file) SaveAnnouncement(key string, announcement registry.Announcement) (string, error) {
@@ -198,12 +238,11 @@ func (f *file) internalSave(key string, a []registry.Announcement) error {
 	}
 	key = strings.ReplaceAll(key, string(os.PathSeparator), "﷐")
 
-	file, err := os.Create(filepath.Join(f.path, "announcements", key))
+	var buf bytes.Buffer
+	enc := gob.NewEncoder(&buf)
+	err := enc.Encode(&a)
 	if err != nil {
 		return err
 	}
-	defer file.Close()
-	enc := gob.NewEncoder(file)
-	err = enc.Encode(&a)
-	return err
+	return writeFileAtomic(filepath.Join(f.path, "announcements", key), buf.Bytes())
 }
