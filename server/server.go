@@ -30,11 +30,11 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Top-Ranger/announcementgo/auth"
 	"github.com/Top-Ranger/announcementgo/counter"
 	"github.com/Top-Ranger/announcementgo/helper"
 	"github.com/Top-Ranger/announcementgo/templates"
 	"github.com/Top-Ranger/announcementgo/translation"
-	"github.com/Top-Ranger/auth/data"
 )
 
 var serverMutex sync.Mutex
@@ -74,13 +74,13 @@ func SetLoginCookie(key string, admin bool, rw http.ResponseWriter, r *http.Requ
 	if admin {
 		name = fmt.Sprintf("%s#admin", key)
 	}
-	auth, err := data.GetStringsTimed(time.Now(), name)
+	token, err := auth.CreateSession(key, admin, time.Duration(cookieTime)*time.Minute)
 	if err != nil {
 		return err
 	}
 	cookie := http.Cookie{}
 	cookie.Name = name
-	cookie.Value = auth
+	cookie.Value = token
 	cookie.MaxAge = 60 * cookieTime
 	cookie.SameSite = http.SameSiteLaxMode
 	cookie.HttpOnly = true
@@ -89,9 +89,16 @@ func SetLoginCookie(key string, admin bool, rw http.ResponseWriter, r *http.Requ
 	return nil
 }
 
-// RemoveLoginCookie removes all cookies for the given key.
-// Please note that if the user can recreate the cookies on his machine, he can still log in.
+// RemoveLoginCookie removes all cookies for the given key and revokes the associated sessions server-side.
 func RemoveLoginCookie(key string, rw http.ResponseWriter, r *http.Request) {
+	for _, c := range r.Cookies() {
+		if c.Name == fmt.Sprintf("%s#admin", key) || c.Name == fmt.Sprintf("%s#user", key) {
+			if err := auth.RevokeSession(c.Value); err != nil {
+				log.Printf("server: can not revoke session: %s", err.Error())
+			}
+		}
+	}
+
 	cookie := http.Cookie{}
 	cookie.Name = fmt.Sprintf("%s#admin", key)
 	cookie.Value = ""
@@ -112,15 +119,15 @@ func GetLogin(key string, r *http.Request) (loggedin, admin bool) {
 	userCookie := fmt.Sprintf("%s#user", key)
 	for i := range c {
 		if c[i].Name == userCookie {
-			b := data.VerifyStringsTimed(c[i].Value, c[i].Name, time.Now(), time.Duration(cookieTime)*time.Minute)
-			if b {
+			a, ok := auth.VerifySession(c[i].Value, key, time.Now())
+			if ok && !a {
 				loggedin = true
 				return
 			}
 		}
 		if c[i].Name == adminCookie {
-			b := data.VerifyStringsTimed(c[i].Value, c[i].Name, time.Now(), time.Duration(cookieTime)*time.Minute)
-			if b {
+			a, ok := auth.VerifySession(c[i].Value, key, time.Now())
+			if ok && a {
 				loggedin = true
 				admin = true
 				return

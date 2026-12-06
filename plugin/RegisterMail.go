@@ -17,6 +17,7 @@ package plugin
 
 import (
 	"bytes"
+	"crypto/subtle"
 	"crypto/tls"
 	"encoding/base64"
 	"encoding/gob"
@@ -33,13 +34,13 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Top-Ranger/announcementgo/auth"
 	"github.com/Top-Ranger/announcementgo/counter"
 	"github.com/Top-Ranger/announcementgo/helper"
 	"github.com/Top-Ranger/announcementgo/registry"
 	"github.com/Top-Ranger/announcementgo/server"
 	"github.com/Top-Ranger/announcementgo/templates"
 	"github.com/Top-Ranger/announcementgo/translation"
-	"github.com/Top-Ranger/auth/captcha"
 	"github.com/domodwyer/mailyak/v3"
 )
 
@@ -121,7 +122,7 @@ func registerMailFactory(key, shortDescription string, errorChannel chan string)
 
 		switch req.Method {
 		case http.MethodGet:
-			id, c, err := captcha.GetStringsTimed(time.Now())
+			id, c, err := auth.CreateCaptcha(1 * time.Hour)
 			if err != nil {
 				log.Printf("RegisterMail (%s): %s", r.key, err.Error())
 				rw.WriteHeader(http.StatusInternalServerError)
@@ -168,14 +169,14 @@ func registerMailFactory(key, shortDescription string, errorChannel chan string)
 			c := req.Form.Get("c")
 			id := req.Form.Get("id")
 
-			if !captcha.VerifyStringsTimed(id, c, time.Now(), 1*time.Hour) {
+			if !auth.VerifyCaptcha(id, c, time.Now()) {
 				rw.WriteHeader(http.StatusInternalServerError)
 				t := templates.TextTemplateStruct{Text: template.HTML(template.HTMLEscapeString(tl.RegisterMailRegisterCaptchaFailure)), Translation: tl}
 				templates.TextTemplate.Execute(rw, t)
 				return
 			}
 
-			if req.Form.Get("rp") != r.RegisterPassword {
+			if subtle.ConstantTimeCompare([]byte(req.Form.Get("rp")), []byte(r.RegisterPassword)) != 1 {
 				rw.WriteHeader(http.StatusForbidden)
 				t := templates.TextTemplateStruct{Text: "403 Forbidden", Translation: tl}
 				templates.TextTemplate.Execute(rw, t)

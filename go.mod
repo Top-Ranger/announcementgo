@@ -3,7 +3,6 @@ module github.com/Top-Ranger/announcementgo
 go 1.26.0
 
 require (
-	github.com/Top-Ranger/auth v1.0.0
 	github.com/bwmarrin/discordgo v0.29.0
 	github.com/domodwyer/mailyak/v3 v3.6.2
 	github.com/go-sql-driver/mysql v1.10.1

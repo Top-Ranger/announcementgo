@@ -40,6 +40,12 @@ import (
 var knownKeysLock = new(sync.Mutex)
 var knownKeys = make(map[string]bool)
 
+// defaultMaxAnnouncementBytes is the default maximum size of subject + message of an announcement (1 MiB).
+const defaultMaxAnnouncementBytes = 1 << 20
+
+// maxAnnouncementBytes is the maximum size of subject + message of an announcement. 0 means no limit.
+var maxAnnouncementBytes int
+
 type announcement struct {
 	Key                    string
 	ShortDescription       string
@@ -132,7 +138,7 @@ func (a *announcement) Initialise() error {
 
 	for i := range a.Plugins {
 		if plugins[a.Plugins[i]] {
-			fmt.Errorf("announcement: plugin %s found twice", a.Plugins[i])
+			return fmt.Errorf("announcement: plugin %s found twice", a.Plugins[i])
 		}
 		pf, ok := registry.GetPlugin(a.Plugins[i])
 		if !ok {
@@ -230,6 +236,12 @@ func (a *announcement) Initialise() error {
 				if message == "" || subject == "" {
 					rw.WriteHeader(http.StatusBadRequest)
 					td := templates.TextTemplateStruct{Text: "400 Bad Request", Translation: translation.GetDefaultTranslation()}
+					templates.TextTemplate.Execute(rw, td)
+					return
+				}
+				if maxAnnouncementBytes > 0 && len(subject)+len(message) > maxAnnouncementBytes {
+					rw.WriteHeader(http.StatusRequestEntityTooLarge)
+					td := templates.TextTemplateStruct{Text: "413 Request Entity Too Large", Translation: translation.GetDefaultTranslation()}
 					templates.TextTemplate.Execute(rw, td)
 					return
 				}
@@ -366,6 +378,12 @@ func (a *announcement) Initialise() error {
 	}
 
 	err = server.AddHandle(a.Key, "logout", func(rw http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			rw.WriteHeader(http.StatusMethodNotAllowed)
+			t := templates.TextTemplateStruct{Text: "405 Method Not Allowed", Translation: translation.GetDefaultTranslation()}
+			templates.TextTemplate.Execute(rw, t)
+			return
+		}
 		server.RemoveLoginCookie(a.Key, rw, r)
 		http.Redirect(rw, r, fmt.Sprintf("/%s", a.Key), http.StatusSeeOther)
 	})
@@ -412,6 +430,12 @@ func (a *announcement) Initialise() error {
 	}
 
 	err = server.AddHandle(a.Key, "deleteErrors", func(rw http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPut && r.Method != http.MethodPost {
+			rw.WriteHeader(http.StatusMethodNotAllowed)
+			t := templates.TextTemplateStruct{Text: "405 Method Not Allowed", Translation: translation.GetDefaultTranslation()}
+			templates.TextTemplate.Execute(rw, t)
+			return
+		}
 		rw.Header().Set("Cache-Control", "no-cache, no-store, must-revalidate")
 		loggedin, admin := server.GetLogin(a.Key, r)
 		if !loggedin {

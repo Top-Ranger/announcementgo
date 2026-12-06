@@ -57,7 +57,7 @@ func (m *mysql) InitialiseDatasafe(config []byte) error {
 	m.dsn = string(config)
 	db, err := sql.Open("mysql", m.dsn)
 	if err != nil {
-		return fmt.Errorf("mysql: can not open '%s': %w", m.dsn, err)
+		return fmt.Errorf("mysql: can not open database: %w", err)
 	}
 	db.SetConnMaxLifetime(time.Minute * 1)
 	db.SetMaxOpenConns(10)
@@ -151,12 +151,12 @@ func (m *mysql) GetAnnouncement(key, id string) (registry.Announcement, error) {
 	counter.StartProcess()
 	defer counter.EndProcess()
 
-	parsedId, err := strconv.ParseUint(key, 10, 64)
+	parsedId, err := strconv.ParseUint(id, 10, 64)
 	if err != nil {
 		return registry.Announcement{}, err
 	}
 
-	rows, err := m.db.Query("SELECT header, message, time FROM announcement WHERE id=?", parsedId)
+	rows, err := m.db.Query("SELECT header, message, time FROM announcement WHERE id=? AND k=?", parsedId, key)
 	if err != nil {
 		return registry.Announcement{}, err
 	}
@@ -212,7 +212,7 @@ func (m *mysql) GetAnnouncementKeys(key string) ([]string, error) {
 	counter.StartProcess()
 	defer counter.EndProcess()
 
-	rows, err := m.db.Query("SELECT id WHERE k=? ORDER BY id ASC", key)
+	rows, err := m.db.Query("SELECT id FROM announcement WHERE k=? ORDER BY id ASC", key)
 	if err != nil {
 		return nil, err
 	}
