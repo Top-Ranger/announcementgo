@@ -46,6 +46,14 @@ type file struct {
 	mutex *sync.Mutex
 }
 
+// validStorageName returns whether the given name is safe to be used as a file name.
+func validStorageName(s string) bool {
+	if s == "" || s == "." || s == ".." {
+		return false
+	}
+	return !strings.ContainsAny(s, `/\`) && !strings.Contains(s, "﷐")
+}
+
 func (f *file) InitialiseDatasafe(config []byte) error {
 	counter.StartProcess()
 	defer counter.EndProcess()
@@ -69,11 +77,9 @@ func (f *file) GetConfig(key, plugin string) ([]byte, error) {
 	f.mutex.Lock()
 	defer f.mutex.Unlock()
 
-	if strings.Contains(key, "﷐") || strings.Contains(plugin, "﷐") {
+	if !validStorageName(key) || !validStorageName(plugin) {
 		return nil, errors.New("Unallowed characters found")
 	}
-	key = strings.ReplaceAll(key, string(os.PathSeparator), "﷐")
-	plugin = strings.ReplaceAll(plugin, string(os.PathSeparator), "﷐")
 
 	b, err := os.ReadFile(filepath.Join(f.path, "config", key, plugin))
 
@@ -91,11 +97,9 @@ func (f *file) SetConfig(key, plugin string, config []byte) error {
 	f.mutex.Lock()
 	defer f.mutex.Unlock()
 
-	if strings.Contains(key, "﷐") || strings.Contains(plugin, "﷐") {
+	if !validStorageName(key) || !validStorageName(plugin) {
 		return errors.New("Unallowed characters found")
 	}
-	key = strings.ReplaceAll(key, string(os.PathSeparator), "﷐")
-	plugin = strings.ReplaceAll(plugin, string(os.PathSeparator), "﷐")
 
 	err := os.MkdirAll(filepath.Join(f.path, "config", key), os.ModePerm)
 	if err != nil {
@@ -211,10 +215,9 @@ func (f *file) GetAnnouncementKeys(key string) ([]string, error) {
 
 func (f *file) internalLoad(key string) ([]registry.Announcement, error) {
 	// f must be locked by caller
-	if strings.Contains(key, "﷐") {
+	if !validStorageName(key) {
 		return nil, errors.New("Unallowed characters found")
 	}
-	key = strings.ReplaceAll(key, string(os.PathSeparator), "﷐")
 
 	var a []registry.Announcement
 	file, err := os.Open(filepath.Join(f.path, "announcements", key))
@@ -233,10 +236,9 @@ func (f *file) internalSave(key string, a []registry.Announcement) error {
 	// f must be locked by caller
 	counter.StartProcess()
 	defer counter.EndProcess()
-	if strings.Contains(key, "﷐") {
+	if !validStorageName(key) {
 		return errors.New("Unallowed characters found")
 	}
-	key = strings.ReplaceAll(key, string(os.PathSeparator), "﷐")
 
 	var buf bytes.Buffer
 	enc := gob.NewEncoder(&buf)

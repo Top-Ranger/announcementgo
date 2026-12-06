@@ -3,6 +3,7 @@
     "Address": "localhost:44455",
     "LogFailedLogin": true,
     "LoginMinutes": 60,
+    "MaxAnnouncementBytes": 1048576,
     "PathConfig": "config/",
     "PathImpressum": "impressum.md",
     "PathDSGVO": "DSGVO.md",

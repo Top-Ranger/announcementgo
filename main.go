@@ -27,6 +27,7 @@ import (
 	"runtime/debug"
 	"syscall"
 
+	"github.com/Top-Ranger/announcementgo/auth"
 	"github.com/Top-Ranger/announcementgo/counter"
 	_ "github.com/Top-Ranger/announcementgo/datasafe"
 	_ "github.com/Top-Ranger/announcementgo/passwordmethods"
@@ -49,6 +50,7 @@ type ConfigStruct struct {
 	DataSafe                     string
 	DataSafeConfig               string
 	InsecureAllowCookiesOverHTTP bool
+	MaxAnnouncementBytes         int
 }
 
 var config ConfigStruct
@@ -130,6 +132,19 @@ func main() {
 	}
 
 	registry.CurrentDataSafe = datasafe
+
+	err = auth.Initialise()
+	if err != nil {
+		log.Panicln(err)
+	}
+
+	maxAnnouncementBytes = c.MaxAnnouncementBytes
+	if maxAnnouncementBytes == 0 {
+		maxAnnouncementBytes = defaultMaxAnnouncementBytes
+	}
+	if maxAnnouncementBytes < 0 {
+		maxAnnouncementBytes = 0 // no limit
+	}
 
 	if *dumpAnnouncements != "" {
 		a, err := datasafe.GetAllAnnouncements(*dumpAnnouncements)
