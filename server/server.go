@@ -60,6 +60,7 @@ type Config struct {
 	PathDSGVO        string
 	PathImpressum    string
 	CookieTimeMinute int
+	MaxBodyBytes     int64
 }
 
 // ConfigCookieSecure sets whether future cookies will be secure.
@@ -155,7 +156,20 @@ func InitialiseServer(config Config) error {
 	}
 
 	// Do setup
-	server = http.Server{Addr: config.Address}
+	server = http.Server{
+		Addr:              config.Address,
+		ReadHeaderTimeout: 30 * time.Second,
+		ReadTimeout:       5 * time.Minute,
+		WriteTimeout:      5 * time.Minute,
+		IdleTimeout:       5 * time.Minute,
+	}
+	if config.MaxBodyBytes > 0 {
+		maxBodyBytes := config.MaxBodyBytes
+		server.Handler = http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+			r.Body = http.MaxBytesReader(rw, r.Body, maxBodyBytes)
+			http.DefaultServeMux.ServeHTTP(rw, r)
+		})
+	}
 
 	// DSGVO
 	b, err := os.ReadFile(config.PathDSGVO)

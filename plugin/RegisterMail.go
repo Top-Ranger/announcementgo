@@ -605,6 +605,8 @@ var registerMailConfigTemplate *template.Template
 
 const registerMailRetries = 10
 
+const registerMailDefaultRateLimit = 30
+
 const registerMailConfig = `
 <h1>RegisterMail</h1>
 <p>Server must be connected over TLS</p>
@@ -928,6 +930,9 @@ func (r *registerMail) ProcessConfigChange(req *http.Request) error {
 		if i < 0 {
 			return fmt.Errorf("rate limit %d out of range", i)
 		}
+		if i == 0 {
+			i = registerMailDefaultRateLimit
+		}
 		r.RateLimit = i
 	}
 
@@ -989,7 +994,10 @@ func (r *registerMail) sendWorker() {
 		}
 
 		number := r.RateLimit
-		if number == 0 || number > len(r.Queue) {
+		if number <= 0 {
+			number = registerMailDefaultRateLimit
+		}
+		if number > len(r.Queue) {
 			number = len(r.Queue)
 		}
 
