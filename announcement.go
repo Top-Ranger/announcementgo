@@ -19,6 +19,7 @@ import (
 	"bytes"
 	"encoding/gob"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"net/http"
@@ -205,6 +206,7 @@ func (a *announcement) Initialise() error {
 				rw.WriteHeader(http.StatusInternalServerError)
 				t := templates.TextTemplateStruct{Text: "500 Internal Server Error", Translation: translation.GetDefaultTranslation()}
 				templates.TextTemplate.Execute(rw, t)
+				return
 			}
 
 			err = templates.AnnouncementTemplate.Execute(rw, td)
@@ -216,6 +218,13 @@ func (a *announcement) Initialise() error {
 		case http.MethodPost:
 			err := r.ParseForm()
 			if err != nil {
+				var maxBytesErr *http.MaxBytesError
+				if errors.As(err, &maxBytesErr) {
+					rw.WriteHeader(http.StatusRequestEntityTooLarge)
+					t := templates.TextTemplateStruct{Text: "413 Request Entity Too Large", Translation: translation.GetDefaultTranslation()}
+					templates.TextTemplate.Execute(rw, t)
+					return
+				}
 				rw.WriteHeader(http.StatusInternalServerError)
 				t := templates.TextTemplateStruct{Text: "500 Internal Server Error", Translation: translation.GetDefaultTranslation()}
 				templates.TextTemplate.Execute(rw, t)
@@ -265,6 +274,12 @@ func (a *announcement) Initialise() error {
 				http.Redirect(rw, r, fmt.Sprintf("/%s", a.Key), http.StatusSeeOther)
 				return
 			default:
+				if !admin {
+					rw.WriteHeader(http.StatusForbidden)
+					td := templates.TextTemplateStruct{Text: "403 Forbidden", Translation: translation.GetDefaultTranslation()}
+					templates.TextTemplate.Execute(rw, td)
+					return
+				}
 				t := r.Form.Get("target")
 				for i := range a.Plugins {
 					if t == a.Plugins[i] {
@@ -308,6 +323,13 @@ func (a *announcement) Initialise() error {
 		}
 		err := r.ParseForm()
 		if err != nil {
+			var maxBytesErr *http.MaxBytesError
+			if errors.As(err, &maxBytesErr) {
+				rw.WriteHeader(http.StatusRequestEntityTooLarge)
+				t := templates.TextTemplateStruct{Text: "413 Request Entity Too Large", Translation: translation.GetDefaultTranslation()}
+				templates.TextTemplate.Execute(rw, t)
+				return
+			}
 			rw.WriteHeader(http.StatusInternalServerError)
 			t := templates.TextTemplateStruct{Text: "500 Internal Server Error", Translation: translation.GetDefaultTranslation()}
 			templates.TextTemplate.Execute(rw, t)

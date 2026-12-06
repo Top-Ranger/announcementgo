@@ -60,11 +60,11 @@ func (f *file) InitialiseDatasafe(config []byte) error {
 	f.mutex.Lock()
 	defer f.mutex.Unlock()
 
-	err := os.MkdirAll(filepath.Join(f.path, "config"), os.ModePerm)
+	err := os.MkdirAll(filepath.Join(f.path, "config"), 0o700)
 	if err != nil {
 		return err
 	}
-	err = os.MkdirAll(filepath.Join(f.path, "announcements"), os.ModePerm)
+	err = os.MkdirAll(filepath.Join(f.path, "announcements"), 0o700)
 	if err != nil {
 		return err
 	}
@@ -101,7 +101,7 @@ func (f *file) SetConfig(key, plugin string, config []byte) error {
 		return errors.New("Unallowed characters found")
 	}
 
-	err := os.MkdirAll(filepath.Join(f.path, "config", key), os.ModePerm)
+	err := os.MkdirAll(filepath.Join(f.path, "config", key), 0o700)
 	if err != nil {
 		return err
 	}

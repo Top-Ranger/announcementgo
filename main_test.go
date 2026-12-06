@@ -1,17 +1,32 @@
 package main
 
 import (
+	"html/template"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/Top-Ranger/announcementgo/auth"
 	"github.com/Top-Ranger/announcementgo/registry"
 	"github.com/Top-Ranger/announcementgo/server"
 )
+
+type fakePlugin struct {
+	changed *int32
+}
+
+func (f *fakePlugin) GetConfig() template.HTML { return "" }
+
+func (f *fakePlugin) ProcessConfigChange(r *http.Request) error {
+	atomic.AddInt32(f.changed, 1)
+	return nil
+}
+
+func (f *fakePlugin) NewAnnouncement(a registry.Announcement, id string) {}
 
 func TestSmoke(t *testing.T) {
 	wd, err := os.Getwd()
@@ -37,7 +52,14 @@ func TestSmoke(t *testing.T) {
 	}
 	cfgDir := filepath.Join(dir, "cfg")
 	os.MkdirAll(cfgDir, 0o755)
-	os.WriteFile(filepath.Join(cfgDir, "test.json"), []byte(`{"Key":"test","ShortDescription":"t","Plugins":[],"UsersSeeErrors":true,"UsersCanDeleteMessages":true,"PasswordMethod":"plain","PasswordAdmin":["admin"],"PasswordUser":["test"]}`), 0o644)
+	changed := new(int32)
+	err = registry.RegisterPlugin(func(key, shortDescription string, errorChannel chan string) (registry.Plugin, error) {
+		return &fakePlugin{changed: changed}, nil
+	}, "fake")
+	if err != nil {
+		t.Fatal(err)
+	}
+	os.WriteFile(filepath.Join(cfgDir, "test.json"), []byte(`{"Key":"test","ShortDescription":"t","Plugins":["fake"],"UsersSeeErrors":true,"UsersCanDeleteMessages":true,"PasswordMethod":"plain","PasswordAdmin":["admin"],"PasswordUser":["test"]}`), 0o644)
 	if err := LoadAnnouncements(cfgDir); err != nil {
 		t.Fatal(err)
 	}
@@ -88,6 +110,20 @@ func TestSmoke(t *testing.T) {
 	}
 	if rw := do("POST", "/test", "target=publish&dsgvo=1&subject=hi&message=hello", ck); rw.Code != 303 {
 		t.Fatalf("publish should be 303, got %d", rw.Code)
+	}
+	if rw := do("POST", "/test", "target=fake", ck); rw.Code != 403 {
+		t.Fatalf("user must not change plugin config, got %d", rw.Code)
+	}
+	rw = do("POST", "/test/login", "password=admin", "")
+	if rw.Code != 303 {
+		t.Fatalf("admin login: %d", rw.Code)
+	}
+	adminCookie := strings.Split(rw.Header().Get("Set-Cookie"), ";")[0]
+	if rw := do("POST", "/test", "target=fake", adminCookie); rw.Code != 303 {
+		t.Fatalf("admin plugin config change should redirect, got %d", rw.Code)
+	}
+	if n := atomic.LoadInt32(changed); n != 1 {
+		t.Fatalf("ProcessConfigChange should have been called exactly once, got %d", n)
 	}
 	if rw := do("POST", "/test/logout", "", ck); rw.Code != 303 {
 		t.Fatalf("logout: %d", rw.Code)

@@ -127,9 +127,8 @@ func (r *rss) ProcessConfigChange(req *http.Request) error {
 		return fmt.Errorf("number %d is smaller than 0", i)
 	}
 
-	r.Link = req.Form.Get("link")
-
 	r.l.Lock()
+	r.Link = req.Form.Get("link")
 	r.NumberShown = i
 	r.l.Unlock()
 	go r.update()

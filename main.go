@@ -146,6 +146,11 @@ func main() {
 		maxAnnouncementBytes = 0 // no limit
 	}
 
+	maxBodyBytes := int64(maxAnnouncementBytes)*4 + (1 << 20)
+	if maxAnnouncementBytes <= 0 {
+		maxBodyBytes = 64 << 20
+	}
+
 	if *dumpAnnouncements != "" {
 		a, err := datasafe.GetAllAnnouncements(*dumpAnnouncements)
 		if err != nil {
@@ -185,7 +190,7 @@ func main() {
 
 	server.ConfigCookieSecure(!c.InsecureAllowCookiesOverHTTP)
 
-	err = server.InitialiseServer(server.Config{Address: config.Address, PathDSGVO: config.PathDSGVO, PathImpressum: config.PathImpressum, CookieTimeMinute: config.LoginMinutes})
+	err = server.InitialiseServer(server.Config{Address: config.Address, PathDSGVO: config.PathDSGVO, PathImpressum: config.PathImpressum, CookieTimeMinute: config.LoginMinutes, MaxBodyBytes: maxBodyBytes})
 	if err != nil {
 		log.Panicln(err)
 	}
