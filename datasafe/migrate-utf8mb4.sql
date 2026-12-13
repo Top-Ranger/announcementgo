@@ -19,8 +19,11 @@ ALTER TABLE announcementgo.config MODIFY k VARCHAR(255) CHARACTER SET utf8mb4 CO
 ALTER TABLE announcementgo.config CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
 -- Preview rows whose text was double-encoded (UTF-8 bytes stored in a latin1 column).
-SELECT id, header, message FROM announcementgo.announcement WHERE header LIKE '%Ã%' OR header LIKE '%Â%' OR message LIKE '%Ã%' OR message LIKE '%Â%';
+-- The detector compares raw bytes (CAST AS BINARY): a plain LIKE '%Ã%' would also match
+-- under utf8mb4_unicode_ci, because that collation treats "Ã" as "a" - which would make the
+-- repair UPDATE fail with ERROR 1300 on perfectly fine rows.
+SELECT id, header, message FROM announcementgo.announcement WHERE CAST(header AS BINARY) LIKE '%Ã%' OR CAST(header AS BINARY) LIKE '%Â%' OR CAST(message AS BINARY) LIKE '%Ã%' OR CAST(message AS BINARY) LIKE '%Â%';
 
 -- Repair them: decode the double-encoded UTF-8 back to the original text.
 -- Review the SELECT above first, then run:
--- UPDATE announcementgo.announcement SET header = CONVERT(BINARY(CONVERT(header USING latin1)) USING utf8mb4), message = CONVERT(BINARY(CONVERT(message USING latin1)) USING utf8mb4) WHERE header LIKE '%Ã%' OR header LIKE '%Â%' OR message LIKE '%Ã%' OR message LIKE '%Â%';
+-- UPDATE announcementgo.announcement SET header = CONVERT(BINARY(CONVERT(header USING latin1)) USING utf8mb4), message = CONVERT(BINARY(CONVERT(message USING latin1)) USING utf8mb4) WHERE CAST(header AS BINARY) LIKE '%Ã%' OR CAST(header AS BINARY) LIKE '%Â%' OR CAST(message AS BINARY) LIKE '%Ã%' OR CAST(message AS BINARY) LIKE '%Â%';
