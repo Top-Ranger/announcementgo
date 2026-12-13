@@ -1,1 +1,1 @@
-announcementgo:PASSWORD@/announcementgo?parseTime=true
+announcementgo:PASSWORD@/announcementgo?parseTime=true&charset=utf8mb4

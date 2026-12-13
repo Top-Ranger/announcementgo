@@ -1,4 +1,4 @@
-CREATE DATABASE announcementgo;
-CREATE TABLE announcementgo.announcement (id BIGINT UNSIGNED AUTO_INCREMENT, k VARCHAR(600) CHARACTER SET latin1 NOT NULL, header LONGTEXT NOT NULL, message LONGTEXT NOT NULL, time DATETIME NOT NULL, PRIMARY KEY(id));
-CREATE TABLE announcementgo.config (k VARCHAR(600) CHARACTER SET latin1 NOT NULL, plugin VARCHAR(600) CHARACTER SET latin1 NOT NULL, data LONGBLOB, PRIMARY KEY(k, plugin));
+CREATE DATABASE announcementgo CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE TABLE announcementgo.announcement (id BIGINT UNSIGNED AUTO_INCREMENT, k VARCHAR(600) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL, header LONGTEXT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL, message LONGTEXT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL, time DATETIME NOT NULL, PRIMARY KEY(id)) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE TABLE announcementgo.config (k VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL, plugin VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL, data LONGBLOB, PRIMARY KEY(k, plugin)) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 CREATE INDEX k ON announcementgo.announcement (k);
