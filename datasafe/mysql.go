@@ -20,9 +20,10 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
+	"strings"
 	"time"
 
-	_ "github.com/go-sql-driver/mysql"
+	gomysql "github.com/go-sql-driver/mysql"
 
 	"github.com/Top-Ranger/announcementgo/counter"
 	"github.com/Top-Ranger/announcementgo/registry"
@@ -51,10 +52,29 @@ type mysql struct {
 	db  *sql.DB
 }
 
+// utf8mb4Collation is forced on connections when the DSN does not specify a
+// charset or collation, so that text is never transcoded through latin1.
+const utf8mb4Collation = "utf8mb4_unicode_ci"
+
+func normalizeDSN(dsn string) (string, error) {
+	cfg, err := gomysql.ParseDSN(dsn)
+	if err != nil {
+		return "", fmt.Errorf("mysql: can not parse DSN: %w", err)
+	}
+	if cfg.Collation == "" && !strings.Contains(cfg.FormatDSN(), "charset=") {
+		cfg.Collation = utf8mb4Collation
+	}
+	return cfg.FormatDSN(), nil
+}
+
 func (m *mysql) InitialiseDatasafe(config []byte) error {
 	counter.StartProcess()
 	defer counter.EndProcess()
-	m.dsn = string(config)
+	dsn, err := normalizeDSN(string(config))
+	if err != nil {
+		return err
+	}
+	m.dsn = dsn
 	db, err := sql.Open("mysql", m.dsn)
 	if err != nil {
 		return fmt.Errorf("mysql: can not open database: %w", err)
